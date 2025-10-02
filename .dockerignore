@@ -1,0 +1,25 @@
+# dotnet
+**/bin/
+**/obj/
+**/TestResults/
+*.user
+*.suo
+
+# repo noise
+.git/
+.gitignore
+.vscode/
+.idea/
+*.swp
+*.DS_Store
+
+# artifacts / traces
+artifacts/
+*.nettrace
+*.gcdump
+*.dmp
+*.etl
+*.jsonl
+
+# docker
+docker-compose.override.yml

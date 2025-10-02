@@ -1,0 +1,107 @@
+{
+  "title": "Philosophers – Observabilité",
+  "uid": "philo-main",
+  "schemaVersion": 39,
+  "version": 3,
+  "tags": ["philosophers"],
+  "timezone": "browser",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "p95 latence acquisition (ms)",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 4 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(philo_acquire_latency_ms_bucket{job=\"philosophers-worker\"}[5m])))",
+          "refId": "A"
+        }
+      ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" }
+    },
+    {
+      "type": "stat",
+      "title": "p99 latence acquisition (ms)",
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 4 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(philo_acquire_latency_ms_bucket{job=\"philosophers-worker\"}[5m])))",
+          "refId": "A"
+        }
+      ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" }
+    },
+    {
+      "type": "stat",
+      "title": "Débit de repas (/s)",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(rate(meals_total{job=\"philosophers-worker\"}[1m])) OR sum(rate(meals_total_total{job=\"philosophers-worker\"}[1m]))",
+          "refId": "A"
+        }
+      ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" }
+    },
+    {
+      "type": "timeseries",
+      "title": "Forks disponibles & Clients en attente",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "avg(forks_available{job=\"philosophers-launcher\"})", "refId": "A" },
+        { "expr": "avg(waiting_clients{job=\"philosophers-launcher\"})", "refId": "B" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU process (seconds/s)",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum(rate(process_cpu_seconds_total{job=\"dotnet-monitor\"}[1m]))", "refId": "A" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Temps de pause GC (s / 5m)",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum(increase(dotnet_gc_pause_time_seconds_total{job=\"dotnet-monitor\"}[5m]))", "refId": "A" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Taille heap .NET (octets)",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum(dotnet_gc_heap_size_bytes{job=\"dotnet-monitor\"}) OR sum(dotnet_gc_last_collection_heap_size_bytes{job=\"dotnet-monitor\"})", "refId": "A" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Acquisitions vs Timeouts",
+      "gridPos": { "x": 0, "y": 20, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum(rate(launcher_acquire_granted_total{job=\"philosophers-launcher\"}[5m]))", "refId": "A", "legendFormat": "granted" },
+        { "expr": "sum(rate(launcher_acquire_timeout_total{job=\"philosophers-launcher\"}[5m]))", "refId": "B", "legendFormat": "timeout" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Starvations (5m)",
+      "gridPos": { "x": 12, "y": 20, "w": 12, "h": 4 },
+      "targets": [
+        { "expr": "increase(philo_starvation_total{job=\"philosophers-worker\"}[5m])", "refId": "A" }
+      ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" }
+    },
+    {
+      "type": "stat",
+      "title": "Clients IPC actifs",
+      "gridPos": { "x": 12, "y": 24, "w": 12, "h": 4 },
+      "targets": [
+        { "expr": "avg(launcher_active_clients{job=\"philosophers-launcher\"})", "refId": "A" }
+      ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" }
+    }
+  ]
+}

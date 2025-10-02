@@ -1,0 +1,85 @@
+services:
+  monitor:
+    image: mcr.microsoft.com/dotnet/monitor:9
+    container_name: dotnet-monitor
+    ports:
+      - "${MONITOR_PORT:-52324}:52323"
+    environment:
+      - DOTNETMONITOR_Urls=http://+:52323
+      - DOTNETMONITOR_DiagnosticPort__ConnectionMode=Connect
+      - DOTNETMONITOR_DiagnosticPort__EndpointName=/diag/port
+      - DOTNETMONITOR_Authentication__MonitorApiKey__Enabled=false
+      - DOTNETMONITOR_Authentication__Negotiate__Enabled=false
+      - DOTNETMONITOR_Metrics__UpdateIntervalSeconds=1
+      - DOTNETMONITOR_Metrics__MeterSources=System.Runtime;Philosophers.Launcher;Philosophers.Worker
+    volumes:
+      - diag:/diag
+    command: ["collect", "--no-auth"]
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: philosophers-ipc:latest
+    container_name: philosophers-app
+    depends_on:
+      monitor:
+        condition: service_started
+    command:
+      - "${PHILO_N:-5}"
+      - "${PHILO_TTD_MS:-2000}"
+      - "${PHILO_EAT_MS:-100}"
+      - "${PHILO_SLEEP_MS:-100}"
+      - "${PHILO_MEALS_PER_WORKER:-100}"
+    environment:
+      - DOTNET_DiagnosticPorts=/diag/port,nosuspend
+      - PHILO_PIPE_NAME=${PHILO_PIPE_NAME:-philosophers-ipc}
+      - PHILO_WORKER_METRICS=${PHILO_WORKER_METRICS:-1}
+    volumes:
+      - diag:/diag
+    ports:
+      - "${LAUNCHER_METRICS_PORT:-9090}:9090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/metrics >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    container_name: prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--web.enable-lifecycle"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "${PROM_PORT:-9099}:9090"
+    depends_on:
+      - app
+      - monitor
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:10.4.6
+    container_name: grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GF_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_ADMIN_PASSWORD:-changeme}
+      - GF_USERS_DEFAULT_THEME=light
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  diag: {}
